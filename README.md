@@ -1,68 +1,53 @@
-# 算法研究平台
+# 抗变速与变调的音频水印
 
-用于展示与体验内容水印、主动防御方法的统一前端。用户可以查看方法样例，上传图像、音频或视频，填写方法参数，预览并下载处理结果。算法贡献者通过方法配置和 HTTP 接口接入自己的算法。
+在课程平台上传一段音乐，嵌入二进制水印，再查看变速、变调、噪声或连续裁剪如何影响读取。支持试听、下载、再次提取和逐位错误可视化。
 
-**小组提交流程：Fork 本仓库 → 在本组仓库完成接入并重写根目录 README → 发起 PR。** PR 标题格式为 `第XX组-选题名称`，XX 填写本组实际组号，选题填写本组实际选题。提交后保持打开，用于集中查看与反馈，默认不合并。详见[算法提交指南](docs/算法提交指南.md)与[小组 README 模板](docs/小组README模板.md)。
+## 小组与来源
 
-## 文档导航
+- 课程组号、成员姓名和 GitHub 用户名待补充。分工为 A 负责核心算法，B 负责实验验证与工具，联调期间共同核对算法。
+- 方法 ID 为 `qim_desync`，本地方法版本 0.1.0。[本组前端仓库](https://github.com/geyinuo/algorithm_research_frontend) 使用 `feature/qim-watermark`，[本组算法仓库](https://github.com/geyinuo/audio-watermarking-desync) 使用 `tooling`。[配套后端 45de504](https://github.com/geyinuo/audio-watermarking-desync/commit/45de5043157d04e74e2f4f61bb2afe5be66e6be4) 提供默认提取与实验方案对照。详见[网页演示](https://github.com/geyinuo/audio-watermarking-desync/blob/45de5043157d04e74e2f4f61bb2afe5be66e6be4/docs/web_demo.md)和[八曲验证](https://github.com/geyinuo/audio-watermarking-desync/blob/45de5043157d04e74e2f4f61bb2afe5be66e6be4/docs/combined.md)。
+- Donghan Li、Zhe Chen、Fuliang Yin，2025 年，[Audio Watermarking Scheme Based on Improved QIM and Residual-Guided Scaling Factor Against Desynchronization Attacks](https://doi.org/10.1109/TASLPRO.2025.3622940)。根据论文实现音频分帧、DCT 频带范数、量化写入、残差搜索、最小距离提取和逆置乱。
+- 基于 [课程算法平台 bc0f399](https://github.com/lym-lab/algorithm_research_frontend/tree/bc0f399)，保留原有组件、方法和第三方代码归属。新增 [方法配置](public/methods/qim_desync.json)、[目录条目](public/methods/index.json)、[配对样例](public/samples/qim_desync/) 和 [配置测试](tests/qim.test.js)。第三方依赖遵循各自许可证。样例旋律由本组程序生成，无需外部录音或权重。
 
-| 你要做什么 | 阅读文档 |
-| --- | --- |
-| 选择方法、上传素材、获取结果 | [使用说明](docs/使用说明.md) |
-| 定义素材、参数、样例与算法接口 | [算法接入规范](docs/算法接入规范.md) |
-| Fork 仓库、编写小组 README、提交 PR | [算法提交指南](docs/算法提交指南.md) |
-| 准备本组成果说明与附加文档入口 | [小组 README 模板](docs/小组README模板.md) |
-| 检查方法是否已具备使用条件 | [接入自查清单](docs/接入自查清单.md) |
+## 在本地运行
 
-## 本地运行
+验证环境为 Windows、Node.js 24、Python 3.12，使用 CPU。算法端使用 NumPy、SciPy、SoundFile、librosa、Flask 和 Waitress，完整依赖在算法仓库 requirements-web.txt。假定两个仓库同级，以下命令在前端仓库 PowerShell 执行。需使用含 webapp 接口的算法版本。
 
-准备 Node.js 22 或更新的 LTS 版本和 Git：
-
-```bash
-git clone https://github.com/lym-lab/algorithm_research_frontend.git
-cd algorithm_research_frontend
+```powershell
 npm install
-npm run dev
-```
-
-在浏览器打开终端打印的地址。构建与预览命令：
-
-```bash
+npm test
 npm run build
-npm run preview
+$dist = (Resolve-Path ./dist).Path
+Set-Location ../audio-watermarking-desync
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
+.\.venv\Scripts\python.exe -m webapp --frontend $dist
 ```
 
-`npm test` 运行接口契约与处理逻辑测试，`npm run samples` 重新生成内置样例素材。
+打开 [本组水印工作区](http://127.0.0.1:8765/#/methods/qim_desync)，点击“用样例试一试”再点“开始处理”。也可单独执行 `python -m webapp` 并在前端仓库运行 `npm run dev`，使用默认接口 http://127.0.0.1:8765/process。首次变速或变调需加载依赖。取消等待不会中止已经开始的计算。按 Ctrl+C 退出服务。
 
-## 使用流程
+## 输入和参数
 
-1. 在“方法集合”搜索或筛选方法。
-2. 查看方法详情中的输入、输出样例和效果说明。
-3. 选择素材，填写该方法的参数，点击“开始处理”。
-4. 预览结果，下载结果文件及本次参数记录。
+audio 接收一个 WAV、MP3 或 FLAC 文件，0.5–200 秒、8–96 kHz、单或双声道、最大 25 MiB。统一转为 44.1 kHz 单声道。导出为 PCM16 WAV，峰值过高时衰减并记录增益。
 
-平台附带图像可见文字水印和音频可听周期标记两个浏览器基础样例，用于体验上传、参数设置与结果下载。论文方法的功能和效果由各方法说明及其算法接口决定。
+|参数|默认|说明|
+|---|---|---|
+|mode|embed|嵌入并验证，或选 extract 单独提取|
+|watermark|空|0 和 1 组成的字符串。留空时嵌入采用固定种子 42 生成水印，单独提取不做匹配判断|
+|bps|30|自动确定水印位数时每秒 30 或 40 位|
+|bit_count|0|0 表示取文本长度或按速率计算。最高 8000 位，每位至少 128 个采样点|
+|strength|0.23|量化强度 0.10–0.60。提取必须保持相同设置|
+|scramble|开启|置乱与异或。提取时保持相同设置|
+|attack|none|嵌入后可选加速 10%、升调 10%、15 dB 白噪声、随机连续删除 10% 或组合测试（MP3 转 AAC 后加速并加噪）。单独提取请选择不做处理|
 
-## 接入方法
+## 样例与验证
 
-每个方法使用一份 JSON 配置定义输入、参数、样例和 HTTP 接口。前端根据配置生成页面与表单，支持多素材输入和多个结果文件。CPU / GPU 算法均可通过相同接口接入，算法运行环境由各自服务管理。
+[原始六秒旋律](public/samples/qim_desync/input.wav) → [实际输出 WAV](public/samples/qim_desync/watermarked.wav) · [提取图](public/samples/qim_desync/bits.png) · [完整报告](public/samples/qim_desync/report.json)
 
-在“接入算法”页面填写或导入配置，可先登记到当前浏览器测试。每组在自己的 Fork 中添加方法配置、目录索引和样例，并通过 PR 提交成果。根目录 `README.md` 必须介绍本组实际完成的工作，不能直接沿用平台或 baseline 的介绍。
+默认参数写入 180 位，从输出 WAV 读回 180 位，误码率 0%。图中每格一位，红色表示读错。测试处理会额外输出处理后的 WAV。下载含水印音频，清空本页再上传，切换单独提取。可将第一次报告的 reference 作为参考水印，或留空再比较 extracted。若时长改变，需填写原位数 n_bits。未给参考值时，单凭读出的比特无法证明水印存在。
 
-提交 PR 后，方法可在本组 Fork 中运行，公共仓库通过 PR 集中查看成果。正式加入公共平台目录时，由维护者另外整理已确认的方法配置与样例，保留平台的根目录 README。
+实际使用 Chrome 完成样例、下载重传、真实 MP3 及变调测试。前端 Node 契约测试和 Vite 构建通过。真实音乐 10 秒片段升调 10% 后出现 34/300 位错误，实验尚未达到论文全部结果。文件结果由服务保存在内存中，最长 15 分钟。超过 64 组或 128 MiB 时可能提前回收，重启即清除。链接持有者可访问结果。当前提供本机运行，华为云部署待验证。
 
-## 目录
+## 附加文档
 
-```text
-public/methods/      方法配置与目录索引
-public/samples/      输入、输出样例
-public/templates/    方法配置模板
-src/components/      素材预览、参数表单、处理工作区
-src/pages/           集合、详情、接入与指南页面
-src/services/        浏览器处理与 HTTP 调用
-src/lib/             配置校验、目录加载与本机登记
-docs/                使用与算法接入文档
-tests/               接口契约与处理逻辑测试
-```
-
-技术栈为 React、Vite、JavaScript 和 CSS。方法页面统一使用 `#/methods/方法ID` 路径。
+[平台使用说明](docs/使用说明.md) · [算法接入规范](docs/算法接入规范.md) · [接入自查清单](docs/接入自查清单.md) · [提交指南](docs/算法提交指南.md) · [贡献指南](CONTRIBUTING.md)
