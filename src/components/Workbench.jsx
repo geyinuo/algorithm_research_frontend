@@ -1,3 +1,4 @@
+import QimSummary from './QimSummary.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Upload, ArrowUpRight, CheckCircle2, RotateCcw, Download, SlidersHorizontal, Loader2, X, Play, ShieldCheck } from 'lucide-react';
 import { MediaPreview, mediaIcons, useFileUrl } from './MediaPreview.jsx';
@@ -60,6 +61,32 @@ export default function Workbench({ method, example }) {
   function clearResult() { setResult(null); setErrors({}); setError(''); setStatus('uploaded'); }
   function chooseFile(name, file) { clearResult(); setFiles(previous => ({ ...previous, [name]: file })); }
   function reset() { controller.current?.abort(); sampleController.current?.abort(); setFiles({}); setValues(defaultsFor(method)); setResult(null); setErrors({}); setError(''); setStatus('idle'); setElapsed(0); }
+  const qim = method.id === 'qim_desync';
+  const extracting = qim && values.mode === 'extract';
+  const parameters = extracting ? method.parameters.filter(p => p.name !== 'attack') : method.parameters;
+  async function reuseWav(wav, report) {
+    const active = new AbortController();
+    sampleController.current = active;
+    setLoadingSample(true);
+    try {
+      const response = await fetch(wav.url, { signal: active.signal, credentials: 'omit' });
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      active.signal.throwIfAborted();
+      chooseFile('audio', new File([blob], wav.filename, {type:'audio/wav'}));
+      setValues(previous => ({...previous, mode:'extract', attack:'none', bit_count:report.n_bits, watermark:report.reference}));
+      document.getElementById('workspace')?.scrollIntoView({block:'start'});
+    } catch (problem) {
+      if (problem.name !== 'AbortError') setError('含水印文件读取失败，请重新处理或手动上传 WAV。');
+    } finally {
+      if (sampleController.current === active) setLoadingSample(false);
+    }
+  }
+  function changeParameter(name, value) {
+    clearResult();
+    setValues(previous => ({...previous, [name]:value,
+      ...(qim && name === 'mode' && value === 'extract' ? {attack:'none'} : {})}));
+  }
   async function useSample() {
     const active = new AbortController();
     sampleController.current?.abort(); sampleController.current = active;
@@ -111,21 +138,26 @@ export default function Workbench({ method, example }) {
     }
   }
   return <section className="workbench section_space" id="workspace">
-    <div className="section_heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>上传素材，运行你的方法</h2><p>选择文件，再填写此方法需要的参数。</p></div><span className="pill"><ShieldCheck size={15} />{method.adapter.type === 'browser' ? '素材在浏览器本地处理' : '调用该组提供的算法服务'}</span></div>
+    <div className="section_heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>{qim ? '音频水印实验' : '上传素材，运行你的方法'}</h2><p>{qim ? '上传自己的音频，或载入上方选中的样例。' : '选择文件，再填写此方法需要的参数。'}</p></div><span className="pill"><ShieldCheck size={15} />{method.adapter.type === 'browser' ? '素材在浏览器本地处理' : '调用该组提供的算法服务'}</span></div>
     <form onSubmit={run} noValidate>
       <div className="workspace_grid">
         <div className="panel upload_panel"><div className="panel_title"><span className="step_number">01</span><h3>输入素材</h3><button type="button" className="text_button" disabled={processing || loadingSample} onClick={useSample}>{loadingSample ? <Loader2 size={15} className="spin" /> : <Play size={15} />}用样例试一试</button></div>
+          {qim && <div className="qim-hint">
+            <b>当前预览 · {example.title}</b>
+            <p>点“用样例试一试”将载入这段旋律，并替换当前文件和参数。</p>
+            <p>支持 WAV、MP3、FLAC，单声道或双声道，采样率 8–96 kHz。</p>
+          </div>}
           {method.inputs.map(input => <FileInput key={input.name} input={input} file={files[input.name]} onChange={file => chooseFile(input.name, file)} disabled={processing || loadingSample} error={errors[input.name]} />)}
           <p className="input_note">{method.adapter.type === 'browser' ? '这个基础样例不会将文件上传到服务器；刷新或清空后会释放本页素材。' : '点击开始后，文件将发送到该方法的接口。请使用获准处理的素材。'}</p>
         </div>
-        <div className="panel parameters_panel"><div className="panel_title"><span className="step_number">02</span><h3>方法参数</h3><SlidersHorizontal size={18} /></div><p className="muted">以下输入框由当前方法自行定义。</p>
-          {method.parameters.length ? method.parameters.map(parameter => <ParameterField key={parameter.name} parameter={parameter} value={values[parameter.name]} error={errors[parameter.name]} disabled={processing || loadingSample} onChange={value => { clearResult(); setValues(previous => ({ ...previous, [parameter.name]: value })); }} />) : <p className="empty_parameters">此方法无需额外参数，选择素材即可开始。</p>}
+        <div className="panel parameters_panel"><div className="panel_title"><span className="step_number">02</span><h3>方法参数</h3><SlidersHorizontal size={18} /></div><p className="muted">{qim ? (extracting ? '上传含水印的音频。参考串仅用于评分，留空也可以读取。' : '默认每秒写入 30 位。可在下方选择变速、变调等测试。') : '以下输入框由当前方法自行定义。'}</p>
+          {parameters.length ? parameters.map(parameter => <ParameterField key={parameter.name} parameter={extracting && parameter.name === 'watermark' ? {...parameter, label:'参考水印（可选）', help:'填入原始比特串可计算误码率。留空时请确认位数或速率。'} : parameter} value={values[parameter.name]} error={errors[parameter.name]} disabled={processing || loadingSample} onChange={value => changeParameter(parameter.name,value)} />) : <p className="empty_parameters">此方法无需额外参数，选择素材即可开始。</p>}
         </div>
       </div>
-      <div className="run_bar"><div><strong>{processing ? '算法正在处理素材' : status === 'completed' ? '处理已完成，可下载结果' : '准备好后，即可开始'}</strong><span>{processing ? `已等待 ${elapsed.toFixed(1)} 秒 · ${method.runtime || '独立算法服务'}` : `${method.title} · v${method.version}`}</span></div><div className="actions"><button className="button quiet" type="button" onClick={reset} disabled={processing || loadingSample}><RotateCcw size={17} />清空本页</button>{processing ? <button key="cancel" className="button secondary" type="button" onClick={event => { event.preventDefault(); controller.current?.abort(); }}>取消等待</button> : <button key="submit" className="button primary" type="submit" disabled={loadingSample}>开始处理<ArrowUpRight size={18} /></button>}</div></div>
+      <div className="run_bar"><div><strong>{processing ? '算法正在处理素材' : status === 'completed' ? '处理已完成，可下载结果' : qim ? (extracting ? '单独提取 · 不再嵌入水印' : method.parameters.find(p => p.name === 'attack').options.find(o => o.value === values.attack)?.label || '请选择测试') : '准备好后，即可开始'}</strong><span>{processing ? `已等待 ${elapsed.toFixed(1)} 秒 · ${method.runtime || '独立算法服务'}` : `${method.title} · v${method.version}`}</span></div><div className="actions"><button className="button quiet" type="button" onClick={reset} disabled={processing || loadingSample}><RotateCcw size={17} />清空本页</button>{processing ? <button key="cancel" className="button secondary" type="button" onClick={event => { event.preventDefault(); controller.current?.abort(); }}>取消等待</button> : <button key="submit" className="button primary" type="submit" disabled={loadingSample}>开始处理<ArrowUpRight size={18} /></button>}</div></div>
     </form>
     {error && <div className="notice error" role="alert">{error}</div>}
     {processing && <div className="processing" role="status"><Loader2 size={25} className="spin" /><div><strong>{method.adapter.type === 'browser' ? '正在读取并处理文件…' : '文件已提交请求，正在等待算法返回…'}</strong><p>此处显示真实等待状态，完成时间由素材和算法决定。</p><div className="indeterminate"><i /></div></div></div>}
-    {result && <section className="result_panel" ref={resultRef}><div className="section_heading"><div><span className="eyebrow"><CheckCircle2 size={15} /> RESULT</span><h2>处理结果</h2><p>{result.message}</p></div><button className="button secondary" onClick={() => downloadJson({ method_id: method.id, version: method.version, parameters: normalizeParameters(method, values), inputs: Object.fromEntries(Object.entries(files).filter(([, file]) => file).map(([name, file]) => [name, file.name])) }, `${method.id}_parameters.json`)}><Download size={16} />下载参数记录</button></div><div className="artifact_grid">{result.artifacts.map((artifact, index) => <Artifact key={index} artifact={artifact} />)}</div><p className="muted">本次耗时 {elapsed.toFixed(1)} 秒。清空本页会移除浏览器引用；外部服务的文件保留与删除由该算法服务负责。</p></section>}
+    {result && <section className="result_panel" ref={resultRef}><div className="section_heading"><div><span className="eyebrow"><CheckCircle2 size={15} /> RESULT</span><h2>处理结果</h2><p>{result.message}</p></div><button className="button secondary" onClick={() => downloadJson({ method_id: method.id, version: method.version, parameters: normalizeParameters(method, values), inputs: Object.fromEntries(Object.entries(files).filter(([, file]) => file).map(([name, file]) => [name, file.name])) }, `${method.id}_parameters.json`)}><Download size={16} />下载参数记录</button></div>{method.id === 'qim_desync' && <QimSummary artifacts={result.artifacts} onReuse={reuseWav} busy={loadingSample} />}<div className="artifact_grid">{result.artifacts.map((artifact, index) => <Artifact key={index} artifact={artifact} />)}</div><p className="muted">本次耗时 {elapsed.toFixed(1)} 秒。清空本页会移除浏览器引用；外部服务的文件保留与删除由该算法服务负责。</p></section>}
   </section>;
 }

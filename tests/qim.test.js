@@ -25,3 +25,17 @@ test('QIM 配置、索引和输入输出样例彼此一致', async () => {
   assert.equal(report.extracted, report.reference);
   assert.equal(report.ber, 0);
 });
+
+test('QIM 六个演示预设均有可播放的音频和有效参数', async () => {
+  const { examples, ...config } = validateManifest(await json('methods/qim_desync.json'));
+  assert.deepEqual(examples.map(e => e.parameters.attack), ['none', 'noise', 'crop', 'tempo', 'pitch', 'cascade']);
+  assert.deepEqual(examples.map(e=>e.parameters.attack).sort(),
+    config.parameters.find(p=>p.name==='attack').options.map(o=>o.value).sort());
+  assert.equal(new Set(examples.map(e=>e.output.src)).size, examples.length);
+  for (const e of examples) {
+    assert.deepEqual(validateParameters(config, e.parameters), {});
+    const audio = await read(e.output.src);
+    assert.equal(audio.toString('ascii', 0, 4), 'RIFF');
+    assert.ok(audio.length > 1000);
+  }
+});
