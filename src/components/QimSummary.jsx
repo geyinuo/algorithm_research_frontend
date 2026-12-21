@@ -47,19 +47,19 @@ export default function QimSummary({ artifacts, onReuse, busy }) {
   }
   return <section className="qim-summary" aria-label="水印提取对照">
     <div className="qim-title">
-      <b>{reference ? '误码率 · 越低越好' : '已读取 ' + n + ' 位'}</b>
-      {alt && <b>{delta === 0 ? '错误位数持平' : (delta > 0 ? '少' : '多') + '读错 ' + Math.abs(delta) + ' 位'}</b>}
+      <b>{reference ? '水印误码率' : '已读取 ' + n + ' 位'}</b>
+      {alt && <b>{delta === 0 ? '读错位数相同' : (delta > 0 ? '少' : '多') + '读错 ' + Math.abs(delta) + ' 位'}</b>}
     </div>
     <div className="qim-pair">
       <Score title="默认提取" data={report} reference={reference} offset={offset} />
       {alt && <Score title={alt.method} data={alt} reference={reference} offset={offset} />}
     </div>
     <div className="qim-note">
-      {reference ? <>青色为正确，橙红色为错误。误码率按全部 {n} 位计算。</> :
+      {reference ? <>绿色表示正确，橙红色表示读错。</> :
         <>未提供参考水印，无法判断准确率。读出比特本身不能证明水印存在。</>}
       {alt?.erased != null && <> 灰色为缺失。共缺失 {alt.erased} 位，按原长度对齐后补零计分，保留位误码率 {percent(alt.retained_ber)}。</>}
     </div>
-    <div className="qim-controls">
+    <div className="qim-controls qim-pages">
       <span aria-live="polite">第 {offset+1}–{Math.min(offset+96,n)} 位 / 共 {n} 位</span>
       {n>96 && <>
         <button className="text_button" disabled={!offset} onClick={()=>setOffset(offset-96)}>上一段</button>
@@ -70,7 +70,7 @@ export default function QimSummary({ artifacts, onReuse, busy }) {
       <span>输入 {report.duration_s.toFixed(2)} 秒</span>
       {Number.isFinite(report.snr_db) && <span>嵌入信噪比 {report.snr_db.toFixed(2)} dB</span>}
       {Number.isFinite(report.clean_ber) && <span>处理前误码率 {percent(report.clean_ber)}</span>}
-      <span>默认估计频率倍数 {report.estimated_factor.toFixed(2)}</span>
+      <span>估计频率倍数（默认） {report.estimated_factor.toFixed(2)}</span>
     </div>
     <details className="qim-bits">
       <summary>查看完整水印{alt?.erased ? '（? 表示缺失）' : ''}</summary>

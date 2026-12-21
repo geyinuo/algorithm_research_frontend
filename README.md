@@ -4,14 +4,14 @@
 
 ## 小组与来源
 
-- 课程组号、成员姓名待补充。A（geyinuo）负责核心算法，B（FightingStella）负责实验验证与工具，联调期间共同核对算法。
-- 方法 ID 为 `qim_desync`，本地方法版本 0.2.0。[本组前端仓库](https://github.com/geyinuo/algorithm_research_frontend) 使用 `feature/qim-watermark`，[本组算法仓库](https://github.com/geyinuo/audio-watermarking-desync) 使用 `tooling`。[配套后端 bbb5703](https://github.com/geyinuo/audio-watermarking-desync/commit/bbb5703abb75e9479235eb34a81be118dd0bbad6) 提供默认提取与实验方案对照。详见[网页演示](https://github.com/geyinuo/audio-watermarking-desync/blob/bbb5703abb75e9479235eb34a81be118dd0bbad6/docs/web_demo.md)和[八曲验证](https://github.com/geyinuo/audio-watermarking-desync/blob/bbb5703abb75e9479235eb34a81be118dd0bbad6/docs/combined.md)。
+- 课程组号、成员姓名待补充。A（geyinuo）负责核心算法，B（ljx123152）负责实验验证与工具，联调期间共同核对算法。
+- 方法 ID 为 `qim_desync`，本地方法版本 0.2.1。[本组前端仓库](https://github.com/geyinuo/algorithm_research_frontend) 使用 `feature/qim-watermark`，[本组算法仓库](https://github.com/geyinuo/audio-watermarking-desync) 使用 `tooling`。[配套后端 bbb5703](https://github.com/geyinuo/audio-watermarking-desync/commit/bbb5703abb75e9479235eb34a81be118dd0bbad6) 提供默认提取与实验方案对照。详见[网页演示](https://github.com/geyinuo/audio-watermarking-desync/blob/bbb5703abb75e9479235eb34a81be118dd0bbad6/docs/web_demo.md)和[八曲验证](https://github.com/geyinuo/audio-watermarking-desync/blob/bbb5703abb75e9479235eb34a81be118dd0bbad6/docs/combined.md)。
 - Donghan Li、Zhe Chen、Fuliang Yin，2025 年，[Audio Watermarking Scheme Based on Improved QIM and Residual-Guided Scaling Factor Against Desynchronization Attacks](https://doi.org/10.1109/TASLPRO.2025.3622940)。根据论文实现音频分帧、DCT 频带范数、量化写入、残差搜索、最小距离提取和逆置乱。
 - 基于 [课程算法平台 bc0f399](https://github.com/lym-lab/algorithm_research_frontend/tree/bc0f399)，保留原有组件、方法和第三方代码归属。新增 [方法配置](public/methods/qim_desync.json)、[目录条目](public/methods/index.json)、[配对样例](public/samples/qim_desync/) 和 [配置测试](tests/qim.test.js)。第三方依赖遵循各自许可证。样例旋律由本组程序生成，无需外部录音或权重。
 
 ## 一分钟看效果
 
-选择一个样例页签，再点“用样例试一试”载入音频和对应参数，最后点“开始处理”。仅切换页签只会切换预览。建议验收时选择白噪声对照。
+水印位数、嵌入强度和置乱开关收在“其他参数”中，单独提取时位数直接显示。选择一个样例页签，再点“用样例试一试”载入音频和对应参数，最后点“开始处理”。仅切换页签只会切换预览。建议验收时选择白噪声对照。
 
 | 六秒旋律，180 位 | 默认提取 | 实验对照 |
 |---|---:|---|
