@@ -4,7 +4,7 @@
   "title": "抗变速与变调的音频水印",
   "english": "Residual-Guided QIM Audio Watermarking",
   "category": "内容水印",
-  "team": "音频水印论文复现小组",
+  "team": "第 N048 组",
   "version": "0.2.1",
   "runtime": "Python · CPU",
   "summary": "在音频中写入二进制水印，测量变速、变调、加噪和剪辑后的误码率。",
