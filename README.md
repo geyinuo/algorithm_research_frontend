@@ -1,51 +1,53 @@
-# 第 N048 组　抗变速与变调的音频水印
+# 第N048组-抗变速与变调的音频水印
 
-我们复现了 Li、Chen 和 Yin 的 [Audio Watermarking Scheme Based on Improved QIM and Residual-Guided Scaling Factor Against Desynchronization Attacks](https://doi.org/10.1109/TASLPRO.2025.3622940)（2025）。作者没有公开源码，我们根据论文公式用 Python 实现了水印的嵌入和提取。算法在 CPU 上运行，无需训练或下载模型权重。
+[提交分支](https://github.com/geyinuo/algorithm_research_frontend/tree/feature/qim-watermark) · [方法配置](public/methods/qim_desync.json) · [样例](public/samples/qim_desync/) · [算法源码 4f1fc58](https://github.com/geyinuo/audio-watermarking-desync/tree/4f1fc582576189cafd8aed2dfca7b5254db5e239) · [下载可运行版 ZIP](https://github.com/geyinuo/audio-watermarking-desync/archive/4f1fc582576189cafd8aed2dfca7b5254db5e239.zip)
 
-用仓库里的 6 秒旋律做了一次测试。每秒写入 30 位，保存为 WAV 再读回，180 位全部正确。把同一段音乐升调 10% 后，默认方法读错 55 位，加入定位与比特平衡校正后读错 15 位。下面给出了复测步骤和这次用到的音频。
+给一段 6 秒的旋律嵌入 180 位水印，保存成 WAV 后可以完整读回。升调 10% 后，默认方法读错 55 位，校正后读错 15 位。网页上可以试听两段音频，逐位对照提取结果。
 
-| 小组成员 | 主要工作 |
-|---|---|
-| [@geyinuo](https://github.com/geyinuo) | 实现核心算法，排查变速、变调误差，改进提取方法，负责华为云部署 |
-| [@ljx123152](https://github.com/ljx123152) | 编写批量实验和评价工具，验证噪声补偿与剪辑对齐，接入课程前端并制作结果视图 |
+| 成员 | GitHub | 分工 |
+| --- | --- | --- |
+| 葛伊诺 | [@geyinuo](https://github.com/geyinuo) | 复现水印嵌入和提取算法，改进变速分帧、尾部对齐和变调搜索，部署华为云前端并测试 |
+| 李婧瑄 | [@ljx123152](https://github.com/ljx123152) | 实现攻击模拟和批量评测，验证噪声补偿、剪辑对齐和音质，负责前端接入、可视化与部署打包 |
 
-- [前端提交分支](https://github.com/geyinuo/algorithm_research_frontend/tree/feature/qim-watermark) 为 `feature/qim-watermark`，方法 ID 为 `qim_desync`，页面版本为 0.2.1。
-- [算法仓库](https://github.com/geyinuo/audio-watermarking-desync/tree/tooling) 使用 `tooling` 分支。[网页配套后端](https://github.com/geyinuo/audio-watermarking-desync/tree/bbb5703abb75e9479235eb34a81be118dd0bbad6) 和 [后续离线实验](https://github.com/geyinuo/audio-watermarking-desync/tree/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/reproduction_20261221) 分别保留了演示版本和实验记录。
+## 论文与实现
+
+原论文为 Donghan Li、Zhe Chen 和 Fuliang Yin 的 [Audio Watermarking Scheme Based on Improved QIM and Residual-Guided Scaling Factor Against Desynchronization Attacks](https://doi.org/10.1109/TASLPRO.2025.3622940)（2025）。论文代码未公开，我们用 Python 实现了改进 QIM 和残差搜索，作为后续对照实验的基线。
 
 ## 本地运行
 
-我们用 Windows、Node.js 24、pnpm 11 和 Python 3.12 测试。前端与算法代码分放在两个仓库，克隆时请指定分支。以下命令在同一个 PowerShell 窗口执行，已有这两个分支的同学可直接从前端目录开始。
+下载页首的 ZIP 并解压。压缩包包含 Python 服务、课程网页和样例，方法 ID 为 `qim_desync`。演示只需 CPU 和 [Python 依赖](https://github.com/geyinuo/audio-watermarking-desync/blob/4f1fc582576189cafd8aed2dfca7b5254db5e239/requirements-web.txt)，无需训练或下载模型权重。
 
-算法仓库目前需要 GitHub 读取权限。请先确认可以打开上面的算法仓库链接，再在空目录下执行以下命令。
-
-```powershell
-git clone -b feature/qim-watermark https://github.com/geyinuo/algorithm_research_frontend.git
-git clone -b tooling https://github.com/geyinuo/audio-watermarking-desync.git
-Set-Location algorithm_research_frontend
-```
-
-在前端目录编译页面，随后启动 Python 服务。以下路径假设两个仓库同级，若存放位置不同，请把第二个仓库的路径改为实际位置。
+我们在 Windows 上使用 Python 3.12。用 PowerShell 进入含 `requirements-web.txt` 的目录。
 
 ```powershell
-pnpm install --frozen-lockfile
-pnpm test
-pnpm run build
-$dist = (Resolve-Path ./dist).Path
-Set-Location ../audio-watermarking-desync
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
-.\.venv\Scripts\python.exe -m webapp --frontend $dist
+.\.venv\Scripts\python.exe -m webapp --frontend site
 ```
 
-浏览器打开 [音频水印页面](http://127.0.0.1:8765/#/methods/qim_desync)。页面和算法接口由同一进程提供，处理请求发往 `POST /process`。首次变速或变调需要加载依赖，结束后在终端按 Ctrl+C。主要依赖见 [requirements-web.txt](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/requirements-web.txt)。
+macOS 或 Linux 使用以下命令。
 
-## 复测一段音乐
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-web.txt
+.venv/bin/python -m webapp --frontend site
+```
 
-1. 选“正常提取”，点“用样例试一试”，再点“开始处理”。只切换页签会改变预览，载入样例时才会填入音频和参数。
-2. 在结果区试听含水印音频。点“用含水印 WAV 再次提取”，再点“开始处理”，可检查保存后的文件能否读回原水印。
-3. 切换到“升调 10%”，重新点“用样例试一试”和“开始处理”。对照两组读错的位数，也可以下载逐位结果 CSV。
+打开[音频水印工作区](http://127.0.0.1:8765/#/methods/qim_desync)。网页和 `POST /process` 共用端口 8765，按 Ctrl+C 停止服务。
 
-样例由本组生成。正常提取使用 [原始旋律](public/samples/qim_desync/input.wav)，嵌入强度为 0.23，开启置乱。可查看 [含水印 WAV](public/samples/qim_desync/watermarked.wav)、[提取图](public/samples/qim_desync/bits.png) 和 [完整报告](public/samples/qim_desync/report.json)。
+### 第一次提取
+
+1. 选“正常提取”，点“用样例试一试”，再点“开始处理”。默认每秒嵌入 30 位，强度为 0.23，开启置乱。结果应为 0 / 180 位错误。
+2. 点“用含水印 WAV 再次提取”，再点“开始处理”，检查保存后的水印能否完整读回。
+3. 选“升调 10%”，重新点“用样例试一试”载入参数，再开始处理。对照同一段音频上两种方法的错误位置。
+
+另开终端，在同一目录运行 `.\.venv\Scripts\python.exe verify_demo.py`（macOS / Linux 用 `.venv/bin/python verify_demo.py`）。六个样例和 WAV 回读均通过时，终端显示 `PASS`。
+
+## 样例与实测结果
+
+华为云前端已测试正常提取、白噪声和单段裁剪。下表的六组结果来自本地 0.2.1 版。
+
+六个样例使用本组生成的同一段 [原始旋律](public/samples/qim_desync/input.wav)，嵌入强度为 0.23，开启置乱。可查看 [含水印 WAV](public/samples/qim_desync/watermarked.wav)、[提取图](public/samples/qim_desync/bits.png) 和 [完整报告](public/samples/qim_desync/report.json)。
 
 | 本地样例（每次 180 位） | 默认读错位数 | 校正后读错位数 |
 |---|---:|---:|
@@ -56,7 +58,7 @@ python -m venv .venv
 | [连续裁剪 10%](public/samples/qim_desync/crop.wav) | 88 | 10 |
 | [转码、加速、加噪](public/samples/qim_desync/cascade.wav) | 53 | 48 |
 
-这些数字只对应这段旋律。裁剪样例使用原始长度重新对齐，19 位缺失，按补零后的全长结果计分。灰色表示缺失，不能把补零碰巧对上的位算作找回的内容。色条每页最多显示 96 位，误码率按全部位数计算。
+裁剪后，按原长对齐的 161 位全部读对，灰色标出的 19 位已缺失。缺失位补零后按全长计分，读错 10 位。
 
 ## 换用自己的音频
 
@@ -72,23 +74,51 @@ python -m venv .venv
 |scramble|开启|置乱与异或。提取时保持相同设置|
 |attack|none|嵌入后可选加速 10%、升调 10%、15 dB 白噪声、随机连续删除 10% 或组合测试（MP3 转 AAC 后加速并加噪）。切换单独提取后自动关闭测试|
 
-单独提取时请沿用嵌入参数。变速或裁剪后要填入原始水印位数。提供原水印才能计算误码率，单凭读出一串比特无法证明文件含有水印。
+单独提取时沿用嵌入参数。变速或裁剪后填入原始水印位数。提供参考水印后，页面才会计算误码率。
 
-结果包括含水印音频、提取图和 JSON 报告，做干扰测试时会另给处理后的 WAV。文件暂存在服务内存中，最长保留 15 分钟，超过 64 组或 128 MiB 时可能提前清理。重启服务会清空结果。持有结果链接的人可以访问文件，取消页面等待不会停止已开始的计算。
+结果区可下载含水印 WAV、处理后的音频、逐位对照图、CSV 和 JSON。取消等待后，服务端会继续计算。结果暂存于内存，最长保留 15 分钟，达到 64 组或 128 MiB 时优先清理旧结果。
 
 ## 复现结果与限制
 
-我们在 DCT 域计算频带范数，用低频特征决定量化步长，在中频写入水印。提取时先搜索残差较小的频率倍数，再逐位判决并逆置乱。原论文没有给出完整曲目和攻击参数，我们用 FMA 曲目做了对照。
+嵌入时，我们用低频 DCT 系数的范数计算量化步长，在中频写入水印。变速后，固定帧长的取整误差会逐帧累积。我们先扣除没有嵌入水印的尾段，再逐帧计算边界。变调后，接收端联合估计频带和量化步长，再校正局部帧偏移。
 
-[多时长实验](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/reproduction_20261221/README.md)中，40 bps 下变速误码率从 25.27% 降至 9.92%，变调从 10.72% 降至 8.24%。这批实验使用 MATLAB 生成干扰，提取时已知干扰类型和嵌入参数。我们还没在同一配置下同时达到论文的音质和抗干扰水平。网页样例与这批离线实验的曲目、处理方式不同，不能直接比较。
+[多时长实验](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/reproduction_20261221/README.md)使用六首 FMA 录音，每档速率各三首。每首截取 10、30、60、120 秒，由 MATLAB 生成变速和变调音频。提取时已知干扰类型和嵌入参数。
 
-其他实验见 [噪声与两段剪辑](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/partner_20261220/round2.md)、[八首音乐的组合转码测试](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/combined.md) 和 [接收端复验](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/receiver_tasks_20261220/README.md)。网页只提供单段裁剪，未接入全部离线方案。
+| 40 bps 平均误码率 | 本组基线 | 改进后 | 论文表 III 参考值 |
+| --- | ---: | ---: | ---: |
+| 变速 | 25.27% | 9.92% | 1.99% |
+| 变调 | 10.72% | 8.24% | 3.22% |
 
-## 平台接入与部署
+两项误码率仍高于论文参考值。降低嵌入强度能改善音质，但受干扰后读错的位数也随之增加。
 
-基于[课程前端 bc0f399](https://github.com/lym-lab/algorithm_research_frontend/tree/bc0f399) 添加了[方法配置](public/methods/qim_desync.json)、[索引](public/methods/index.json)、[样例](public/samples/qim_desync/)和[测试](tests/qim.test.js)。[水印结果组件](src/components/QimSummary.jsx)读取本次返回的 `report.json`，仅在本方法下显示。原平台代码及第三方依赖沿用各自的许可和署名。
+在 15 dB 白噪声下，开启高频估噪补偿后，平均误码率从 20.49% 降至 0.07%。144 对测试中有 102 对改善，42 对持平。详细数据见[噪声与两段剪辑](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/partner_20261220/round2.md)、[八首音乐的组合转码测试](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/combined.md) 和 [接收端复验](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/receiver_tasks_20261220/README.md)。
 
-前端测试和构建已通过。本地用 Chrome 验证了样例、下载后重新上传和真实 MP3 输入。华为云演示页面显示的版本为 0.1.0，本文的六组样例在本地 0.2.1 上验证。云端当前版本及接口可用性尚未复核。部署步骤见[服务部署说明](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/cloud.md)和[网页运行说明](https://github.com/geyinuo/audio-watermarking-desync/blob/27cf2d506e83f5e696a5ed17278cba4964e949e7/docs/web_demo.md)。
+## 从源码构建前端
+
+修改网页时使用本仓库的 `feature/qim-watermark` 分支。我们用 Windows、Node.js 24、npm 11 和 Python 3.12 测试。下面的 PowerShell 命令从空目录开始，最后一步让 Python 服务加载刚构建的网页。
+
+```powershell
+git clone --branch feature/qim-watermark https://github.com/geyinuo/algorithm_research_frontend.git
+git clone https://github.com/geyinuo/audio-watermarking-desync.git
+git -C audio-watermarking-desync checkout --detach 4f1fc582576189cafd8aed2dfca7b5254db5e239
+Set-Location algorithm_research_frontend
+npm install
+npm test
+npm run build
+$dist = (Resolve-Path ./dist).Path
+Set-Location ../audio-watermarking-desync
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
+.\.venv\Scripts\python.exe -m webapp --frontend $dist
+```
+
+我们在[课程平台 bc0f399](https://github.com/lym-lab/algorithm_research_frontend/tree/bc0f399) 的[方法索引](public/methods/index.json)中追加 `qim_desync.json`。[工作区](src/components/Workbench.jsx)为本方法加载[水印结果组件](src/components/QimSummary.jsx)，读取服务返回的 JSON，提供逐位对照、CSV 导出和 WAV 回读。
+
+[前端测试](tests/) 8 项、后端测试 104 项均通过，`npm run build` 构建成功。首次变速或变调需要额外加载音频库。
+
+## 运行与接入文档
+
+[网页与接口](https://github.com/geyinuo/audio-watermarking-desync/blob/4f1fc582576189cafd8aed2dfca7b5254db5e239/docs/web_demo.md) · [云端部署](https://github.com/geyinuo/audio-watermarking-desync/blob/4f1fc582576189cafd8aed2dfca7b5254db5e239/docs/cloud.md) · [实验工具](https://github.com/geyinuo/audio-watermarking-desync/blob/4f1fc582576189cafd8aed2dfca7b5254db5e239/docs/tooling.md) · [算法仓库首页](https://github.com/geyinuo/audio-watermarking-desync/tree/4f1fc582576189cafd8aed2dfca7b5254db5e239)
 
 ## 课程平台文档
 
